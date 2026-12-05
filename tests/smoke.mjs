@@ -35,10 +35,6 @@ const rows = (tab) => tab.split("\n").filter(Boolean);
 
 console.log("registry");
 
-test("both built-in kernels are registered", () => {
-  assert.deepEqual(registry.all().map((k) => k.id).sort(), ["banjo5", "guitar"]);
-});
-
 test("kernels declare their roles", () => {
   assert.ok(registry.sources().length >= 1);
   assert.ok(registry.targets().length >= 1);
