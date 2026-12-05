@@ -142,6 +142,63 @@ test("note spacing is kept, including a long rest", () => {
   assert.deepEqual(steps(starts(engine.convert(src, toSelf).tab)), steps(starts(src)));
 });
 
+console.log("lyrics");
+
+const SUNG = [
+  "e|----------------------|",
+  "B|-------------0----1---|",
+  "G|--2-----2-------------|",
+  "D|----------------------|",
+  "A|----------------------|",
+  "E|----------------------|",
+  "    Home  is   the  road"
+].join("\n");
+
+const wordCols = (line) => [...line.matchAll(/\S+/g)].map((m) => m.index);
+const noteCols = (tabLines) => {
+  const out = new Set();
+  tabLines.forEach((l) => [...l.matchAll(/\d+/g)].forEach((m) => out.add(m.index)));
+  return [...out].sort((a, b) => a - b);
+};
+
+test("a lyric line under the tab is kept under it", () => {
+  const out = engine.convert(SUNG, toBanjo).tab.split("\n");
+  assert.equal(out.length, 6);
+  assert.deepEqual(out[5].trim().split(/\s+/), ["Home", "is", "the", "road"]);
+});
+
+test("each lyric word lands under its note", () => {
+  const out = engine.convert(SUNG, toBanjo).tab.split("\n");
+  assert.deepEqual(wordCols(out[5]), noteCols(out.slice(0, 5)));
+});
+
+test("lyrics split with the tab when a line wraps", () => {
+  const out = engine.convert(SUNG, { ...toBanjo, wrap: 16 }).tab.split("\n\n").map((s) => s.split("\n"));
+  assert.ok(out.length > 1, "expected the tab to wrap");
+  const words = out.map((stanza) => stanza[stanza.length - 1].trim().split(/\s+/));
+  assert.deepEqual(words.flat(), ["Home", "is", "the", "road"]);
+  out.forEach((stanza) => {
+    assert.deepEqual(wordCols(stanza[stanza.length - 1]), noteCols(stanza.slice(0, 5)));
+  });
+});
+
+test("a chord line over the tab stays over it", () => {
+  const out = engine.convert("  D   A\n" + SUNG, toBanjo).tab.split("\n");
+  assert.deepEqual(out[0].trim().split(/\s+/), ["D", "A"]);
+  assert.deepEqual(rows(out.slice(1, 6).join("\n")).map((l) => l[0]), ["D", "B", "G", "D", "g"]);
+});
+
+test("text set apart by a blank line is left out", () => {
+  const out = engine.convert("Verse one, slowly\n\n" + SUNG, toBanjo).tab;
+  assert.ok(!out.includes("Verse"));
+});
+
+test("lyrics can be turned off", () => {
+  const out = engine.convert(SUNG, { ...toBanjo, lyrics: false }).tab;
+  assert.ok(!out.includes("Home"));
+  assert.equal(out.split("\n").length, 5);
+});
+
 test("notes are counted, including the chord column", () => {
   const { report } = engine.convert(GUITAR, toBanjo);
   assert.equal(report.notes, 12);

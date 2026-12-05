@@ -18,6 +18,7 @@
   var NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   var ART = "hpbrs/\\~^";
   var MAX_GAP = 16;
+  var MAX_NOTES = 2;
 
   function noteToMidi(token) {
     var m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(token).trim());
@@ -37,20 +38,42 @@
     return ok / Math.max(body.length, 1) > 0.9;
   }
 
-  function blockify(text) {
+  function lineKind(line) {
+    if (!/\S/.test(line)) return "blank";
+    return isTabLine(line) ? "tab" : "text";
+  }
+
+  /*
+   * Tab blocks, each with the text lines written right against it: lyrics or
+   * chord names under or over the strings. A blank line ends that text, and
+   * at most MAX_NOTES lines on each side are taken, so prose stays prose.
+   */
+  function sections(text) {
     var lines = String(text).replace(/[\u2013\u2014]/g, "-").split(/\r?\n/);
-    var blocks = [];
-    var cur = [];
-    for (var i = 0; i < lines.length; i++) {
-      if (isTabLine(lines[i])) {
-        cur.push(lines[i]);
-      } else {
-        if (cur.length) blocks.push(cur);
-        cur = [];
+    var kinds = lines.map(lineKind);
+    var claimed = [];
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      if (kinds[i] !== "tab") { i++; continue; }
+      var start = i;
+      while (i < lines.length && kinds[i] === "tab") i++;
+      var sec = { lines: lines.slice(start, i), above: [], below: [] };
+      for (var a = start - 1; a >= 0 && start - a <= MAX_NOTES && kinds[a] === "text" && !claimed[a]; a--) {
+        sec.above.unshift(lines[a]);
+        claimed[a] = true;
       }
+      for (var b = i; b < lines.length && b - i < MAX_NOTES && kinds[b] === "text"; b++) {
+        sec.below.push(lines[b]);
+        claimed[b] = true;
+      }
+      out.push(sec);
     }
-    if (cur.length) blocks.push(cur);
-    return blocks;
+    return out;
+  }
+
+  function blockify(text) {
+    return sections(text).map(function (s) { return s.lines; });
   }
 
   function bodyOf(line) {
@@ -235,6 +258,40 @@
     return s;
   }
 
+  /* ---------- lyrics and other text beside the tab ---------- */
+
+  // Each word keeps its place relative to the note at or before it in the
+  // source; a word between two notes on one output line keeps its share of
+  // the distance between them. prefix is the width of the source's "e|".
+  function placeWords(line, prefix, slots) {
+    var out = [];
+    var re = /\S+/g;
+    var m;
+    while ((m = re.exec(line)) !== null) {
+      var col = m.index - prefix;
+      var k = -1;
+      for (var j = 0; j < slots.length && slots[j].srcCol <= col; j++) k = j;
+      var anchor = slots[k < 0 ? 0 : k];
+      var off = col - anchor.srcCol;
+      var next = k >= 0 ? slots[k + 1] : null;
+      if (next && next.group === anchor.group) {
+        off = Math.round(off * (next.pos - anchor.pos) / (next.srcCol - anchor.srcCol));
+      }
+      out.push({ text: m[0], group: anchor.group, pos: anchor.pos + off });
+    }
+    return out;
+  }
+
+  // Words in order, each at its column or just after the word before it.
+  function renderWords(words, bodyStart) {
+    var s = "";
+    words.forEach(function (w) {
+      var col = Math.max(0, bodyStart + w.pos, s.length ? s.length + 1 : 0);
+      s += repeat(" ", col - s.length) + w.text;
+    });
+    return s;
+  }
+
   function convert(text, options) {
     options = options || {};
     var source = side(options.source, "source");
@@ -243,10 +300,14 @@
     var wrap = clamp(options.wrap === undefined ? 58 : options.wrap, 16, 400);
 
     var report = { notes: 0, chords: 0, octave: 0, bends: 0, dropped: 0, oddBlocks: 0 };
+    var keepText = options.lyrics !== false;
     var stanzas = [];
     var prevFret = null;
 
-    blockify(text).forEach(function (block) {
+    sections(text).forEach(function (sec) {
+      var block = sec.lines;
+      var above = keepText ? sec.above : [];
+      var below = keepText ? sec.below : [];
       if (block.length !== source.strings.length) report.oddBlocks++;
 
       var byCol = {};
@@ -262,7 +323,10 @@
       });
 
       var cols = Object.keys(byCol).map(Number).sort(function (a, b) { return a - b; });
-      if (!cols.length) return;
+      if (!cols.length) {
+        if (above.length || below.length) stanzas.push({ slots: [], above: above, below: below, prefix: 0 });
+        return;
+      }
 
       var slots = [];
       cols.forEach(function (col, ci) {
@@ -300,37 +364,61 @@
         var nextCol = ci + 1 < cols.length ? cols[ci + 1] : col + inWidth + 2;
         var gap = Math.max(1, Math.min(MAX_GAP, nextCol - col - width));
 
-        slots.push({ tokens: tokens, width: width, gap: gap });
+        slots.push({ tokens: tokens, width: width, gap: gap, srcCol: col });
       });
 
-      if (slots.length) stanzas.push(slots);
+      if (slots.length || above.length || below.length) {
+        stanzas.push({ slots: slots, above: above, below: below, prefix: block[0].length - bodyOf(block[0]).length });
+      }
     });
 
     var labels = target.strings.map(function (s) { return s.label; });
     var labelWidth = labels.reduce(function (w, l) { return Math.max(w, l.length); }, 0);
+    var bodyStart = labelWidth + 2; // label, bar and the leading dash
     var lines = [];
 
-    stanzas.forEach(function (slots) {
-      var rows = labels.map(function () { return ""; });
-      var used = 0;
-      function flush() {
-        if (!used) return;
-        for (var i = 0; i < labels.length; i++) {
-          lines.push(labels[i] + repeat(" ", labelWidth - labels[i].length) + "|-" + rows[i] + "|");
-        }
+    stanzas.forEach(function (st) {
+      var slots = st.slots;
+      if (!slots.length) {
+        st.above.concat(st.below).forEach(function (l) { lines.push(l.replace(/\s+$/, "")); });
         lines.push("");
-        rows = labels.map(function () { return ""; });
-        used = 0;
+        return;
       }
+
+      // Lay the slots out into output lines first, so text can follow them.
+      var groups = [];
+      var g = { slots: [], used: 0 };
       slots.forEach(function (s) {
-        if (used + s.width + s.gap > wrap) flush();
-        for (var i = 0; i < labels.length; i++) {
-          var t = s.tokens[i] || "";
-          rows[i] += t + repeat("-", s.width - t.length + s.gap);
-        }
-        used += s.width + s.gap;
+        if (g.used && g.used + s.width + s.gap > wrap) { groups.push(g); g = { slots: [], used: 0 }; }
+        s.group = groups.length;
+        s.pos = g.used;
+        g.slots.push(s);
+        g.used += s.width + s.gap;
       });
-      flush();
+      groups.push(g);
+
+      var aboveWords = st.above.map(function (l) { return placeWords(l, st.prefix, slots); });
+      var belowWords = st.below.map(function (l) { return placeWords(l, st.prefix, slots); });
+
+      groups.forEach(function (grp, gi) {
+        function textLines(perLine) {
+          perLine.forEach(function (words) {
+            var s = renderWords(words.filter(function (w) { return w.group === gi; }), bodyStart);
+            if (s) lines.push(s);
+          });
+        }
+        textLines(aboveWords);
+        for (var i = 0; i < labels.length; i++) {
+          var row = "";
+          grp.slots.forEach(function (s) {
+            var t = s.tokens[i] || "";
+            row += t + repeat("-", s.width - t.length + s.gap);
+          });
+          lines.push(labels[i] + repeat(" ", labelWidth - labels[i].length) + "|-" + row + "|");
+        }
+        textLines(belowWords);
+        lines.push("");
+      });
     });
 
     return {
