@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tab converter</title>
+<meta name="description" content="Convert tab between fretted instruments. Reads fret numbers back into pitches, then re-voices them on the target instrument's strings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+<header>
+  <h1>Tab converter</h1>
+  <p>Tab tells you where to put your fingers, not what the music is. This reads the fret numbers back into pitches and looks for the cheapest way to play them on a different instrument.</p>
+</header>
+
+<div class="staff-rule" aria-hidden="true"></div>
+
+<section>
+  <h2 id="in-heading">Tab in</h2>
+  <textarea id="input" spellcheck="false" aria-label="Tab input" placeholder="e|-----------------|
+B|-----------------|
+G|-----------------|
+D|-----------------|
+A|-----------------|
+E|-----------------|"></textarea>
+  <p class="hint">Standard text tab, one line per string, in the order the instrument below lists them. String labels, bar lines, and h / p / b / slides are all read; anything else on the line is ignored.</p>
+</section>
+
+<section>
+  <h3 class="panel-head">Reading from</h3>
+  <div class="controls" id="source-controls"></div>
+
+  <h3 class="panel-head">Writing for</h3>
+  <div class="controls" id="target-controls"></div>
+
+  <h3 class="panel-head">Output</h3>
+  <div class="controls" id="output-controls"></div>
+
+  <div class="buttons">
+    <button class="primary" id="convert">Convert</button>
+    <button id="fit">Fit to range</button>
+    <button id="copy">Copy tab</button>
+    <button id="example">Load example</button>
+  </div>
+</section>
+
+<section>
+  <h2 id="out-heading">Tab out</h2>
+  <pre class="tab" id="output" aria-live="polite">Paste some tab above and press Convert.</pre>
+  <div class="report" id="report"></div>
+</section>
+
+<footer>
+  <p>Fit to range shifts the whole part by whole octaves until the most notes land on the target neck. Use Transpose to change key; a capo on the target is applied on top, so fret numbers stay relative to the capo the way tab is normally written.</p>
+  <p>Bends become slides when the target cannot bend into pitch the same way. Anything that will not reach gets moved an octave and flagged under the tab.</p>
+  <p>Convert tab you have the right to use. The conversion itself happens in your browser: the tab you paste never leaves this page.</p>
+  <p class="counter" id="counter" hidden></p>
+  <p class="counter" id="leaderboard" hidden></p>
+  <p class="counter" id="local-count" hidden></p>
+</footer>
+</main>
+<script src="src/registry.js"></script>
+<script src="src/kernels/guitar.js"></script>
+<script src="src/kernels/banjo5.js"></script>
+<script src="src/kernels/tenorbanjo.js"></script>
+<script src="src/kernels/plectrum.js"></script>
+<script src="src/kernels/mandolin.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/analytics.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>

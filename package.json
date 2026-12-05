@@ -1,0 +1,24 @@
+{
+  "name": "tab-converter",
+  "version": "1.0.0",
+  "description": "Convert tab between fretted instruments, with pluggable instrument kernels",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node tests/smoke.mjs",
+    "build": "node build.js",
+    "serve": "python3 -m http.server 8000",
+    "check:layout": "node check-layout.js"
+  },
+  "keywords": [
+    "tab",
+    "tablature",
+    "banjo",
+    "guitar",
+    "clawhammer",
+    "music"
+  ],
+  "devDependencies": {
+    "puppeteer": "^23.0.0"
+  }
+}
