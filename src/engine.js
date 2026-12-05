@@ -17,6 +17,7 @@
 
   var NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   var ART = "hpbrs/\\~^";
+  var MAX_GAP = 16;
 
   function noteToMidi(token) {
     var m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(token).trim());
@@ -293,8 +294,11 @@
           var w = g.width + (g.art ? 1 : 0);
           if (w > inWidth) inWidth = w;
         });
+        // Keep the source's distance from this note to the next, so rhythm
+        // reads the same. A wider target token eats into the gap, never
+        // below one dash; very long rests are capped to keep lines short.
         var nextCol = ci + 1 < cols.length ? cols[ci + 1] : col + inWidth + 2;
-        var gap = Math.max(1, Math.min(8, nextCol - col - inWidth + 1));
+        var gap = Math.max(1, Math.min(MAX_GAP, nextCol - col - width));
 
         slots.push({ tokens: tokens, width: width, gap: gap });
       });

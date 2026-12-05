@@ -115,6 +115,33 @@ test("a maximum beyond the kernel's fret count is clamped", () => {
   assert.ok(frets(tab).every((f) => f <= registry.get("banjo5").frets.max));
 });
 
+test("note spacing is kept, including a long rest", () => {
+  const src = [
+    "e|------------------------------|",
+    "B|------------0---1-3-1-0-------|",
+    "G|----2----2----------------2---|",
+    "D|-0----------------------------|",
+    "A|------------------------------|",
+    "E|------------------------------|"
+  ].join("\n");
+  const toSelf = {
+    source: { kernel: "guitar", tuning: "standard" },
+    target: { kernel: "guitar", tuning: "standard", style: "even" },
+    wrap: 200
+  };
+  const starts = (tab) => {
+    const out = [];
+    tab.split("\n").forEach((line) => {
+      const re = /\d+/g;
+      let m;
+      while ((m = re.exec(line.slice(2))) !== null) out.push(m.index);
+    });
+    return out.sort((a, b) => a - b);
+  };
+  const steps = (cols) => cols.slice(1).map((c, i) => c - cols[i]);
+  assert.deepEqual(steps(starts(engine.convert(src, toSelf).tab)), steps(starts(src)));
+});
+
 test("notes are counted, including the chord column", () => {
   const { report } = engine.convert(GUITAR, toBanjo);
   assert.equal(report.notes, 12);
