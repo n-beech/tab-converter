@@ -59,6 +59,7 @@
       source: { kernel: null, tuning: null, capo: 0 },
       target: { kernel: null, tuning: null, capo: 0, style: null, maxFret: null, stringPitches: {} },
       transpose: 0,
+      lyrics: true,
       wrap: 58,
       wrapTouched: false
     };
@@ -174,6 +175,19 @@
         state.wrapTouched = true;
       });
       host.appendChild(field("wrap", "Line length", wrap));
+
+      // Takes effect straight away: it only changes what is shown, not the
+      // conversion, so there is nothing to set up before pressing Convert.
+      var keep = el("input", { type: "checkbox", id: "lyrics" });
+      keep.checked = state.lyrics;
+      keep.addEventListener("change", function () {
+        state.lyrics = this.checked;
+        if (out.textContent.indexOf("|") >= 0) run();
+      });
+      host.appendChild(el("div", { "class": "field check" }, [
+        keep,
+        el("label", { "for": "lyrics", text: "Keep lyrics and chord names" })
+      ]));
     }
 
     function updateHeadings() {
@@ -220,6 +234,7 @@
           stringPitches: state.target.stringPitches
         },
         transpose: state.transpose,
+        lyrics: state.lyrics,
         wrap: state.wrap
       };
     }

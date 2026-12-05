@@ -120,6 +120,11 @@ textarea {
 
 .field label { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
 
+/* A checkbox sits beside its label, level with the bottom of the other fields. */
+.field.check { flex-direction: row; align-items: center; align-self: end; gap: 8px; min-height: 40px; }
+.field.check input { width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--felt); flex: none; }
+.field.check label { cursor: pointer; }
+
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
 button {
@@ -186,6 +191,9 @@ footer a { color: var(--ink); }
 
   .field input,
   .field select { min-height: 44px; }
+
+  .field.check { min-height: 44px; }
+  .field.check input { min-height: 0; width: 22px; height: 22px; }
 
   button { min-height: 44px; padding: 11px 18px; }
 
