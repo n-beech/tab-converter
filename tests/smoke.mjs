@@ -94,6 +94,39 @@ test("articulations attach to the note before them", () => {
   assert.equal(evs[2].art, "b");
 });
 
+test("notation lines drawn with spaced dashes are not strings", () => {
+  for (const line of ["   Riff A- - - - - - - - - |", "  Pm- - - - - - |", "  G5        |-1- - - - - -|", "|- - - - - - - - - - -|"]) {
+    assert.equal(engine.isTabLine(line), false, line);
+  }
+  const blocks = engine.blockify("        Riff A- - - - - - - |\n" + GUITAR);
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].length, 6);
+});
+
+test("words after the last bar are dropped, not read as frets", () => {
+  const line = "B|--3--5--|--7-----| Play Riff B 4X";
+  assert.equal(engine.isTabLine(line), true);
+  assert.deepEqual(engine.eventsOf(line).map((e) => e.fret), [3, 5, 7]);
+});
+
+test("a few words inside a string line are allowed", () => {
+  assert.equal(engine.isTabLine("| G|---------------|-let ring--------|---------|"), true);
+});
+
+test("bar-first labels and repeat dots are string lines", () => {
+  for (const line of ["| e|--0--2--|", "|-e|--0--2--|", "|E-||--0--||", "G||o-4-4-4-o||", "|---0---3---|"]) {
+    assert.equal(engine.isTabLine(line), true, line);
+  }
+});
+
+test("notes on a line without a closing bar are kept", () => {
+  assert.deepEqual(engine.eventsOf("e|-0h2p0-----").map((e) => e.fret), [0, 2, 0]);
+});
+
+test("lyrics with dashes are not tab", () => {
+  assert.equal(engine.isTabLine("Down the road -- and over the hill -- we go"), false);
+});
+
 console.log("guitar to banjo");
 
 test("output has one row per target string, labelled in order", () => {

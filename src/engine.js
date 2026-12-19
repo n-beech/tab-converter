@@ -31,11 +31,33 @@
 
   /* ---------- reading tab ---------- */
 
+  /*
+   * Words written after a line's last bar ("|  Play Riff D 5X") are a note to
+   * the reader, not part of the string: drop them, so they neither stop the
+   * line counting as tab nor get read as frets.
+   */
+  function trimTail(line) {
+    var m = /\|([^|]*)$/.exec(line);
+    if (m && /[A-Za-z]{2,}/.test(m[1]) && !/--/.test(m[1])) return line.slice(0, m.index + 1);
+    return line;
+  }
+
+  /*
+   * A string line starts with its label or a bar ("e|", "| e|", "|-e|",
+   * "e||", "|---"). Notation lines drawn with spaced-out dashes
+   * ("Riff A- - - -|", "Pm- - - |", "|-1- - -|") are not strings. A few
+   * words inside a line ("-Play last--") are allowed.
+   */
+  var TAB_START = /^\s*(\|[\s-]?)?([A-Ga-g][#b]?\s*)?[|-]/;
+
   function isTabLine(line) {
+    line = trimTail(line);
     if ((line.match(/-/g) || []).length < 4) return false;
-    var body = line.replace(/^\s*[A-Ga-g][#b]?\s*/, "");
-    var ok = (body.match(/[-0-9|hpbrsxX/\\~^().*\s]/g) || []).length;
-    return ok / Math.max(body.length, 1) > 0.9;
+    if (!TAB_START.test(line)) return false;
+    if (/- -/.test(line) && !/--/.test(line)) return false; // dashes spaced out: notation, not a string
+    var body = line.replace(/^\s*(\|[\s-]?)?[A-Ga-g][#b]?\s*/, "");
+    var ok = (body.match(/[-0-9|hpbrsxXo/\\~^().*\s]/g) || []).length;
+    return ok / Math.max(body.length, 1) > 0.85;
   }
 
   function lineKind(line) {
@@ -82,7 +104,7 @@
   }
 
   function eventsOf(line) {
-    var body = bodyOf(line);
+    var body = bodyOf(trimTail(line));
     var out = [];
     var re = /\d+/g;
     var m;
