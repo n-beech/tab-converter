@@ -110,5 +110,21 @@ check-layout.js         headless browser check across viewport sizes
 tests/smoke.mjs         node tests for the registry and engine
 ```
 
+## Privacy
 
-MIT. See `LICENSE`.
+The converter works entirely in your browser: the tab you paste and the tab it produces never leave your
+device.
+
+As published, the page collects nothing. `src/analytics.js` is switched off unless a GoatCounter code is set
+in its `CONFIG`, and in this repository it's empty. If you set one for your own copy:
+
+- GoatCounter counts page views, and one event per conversion naming only the two instruments
+  (for example `convert/guitar-to-banjo5`). The tab itself, the tuning and the capo are never sent.
+- Nothing is counted when the browser asks not to be tracked (Do Not Track or Global Privacy Control).
+- If you publish a copy with a code set, say so on the page and link to GoatCounter's privacy policy.
+
+The page is hosted on GitHub Pages, so GitHub may log visits as described in its own privacy statement.
+
+## Licence
+
+MIT, see [`LICENSE`](LICENSE).
